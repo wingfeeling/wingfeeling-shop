@@ -4,7 +4,7 @@
 name = "wingfeeling-shop"
 main = "worker/src/index.js"
 compatibility_date = "2025-11-01"
-
+compatibility_flags = ["global_fetch_strictly_public"]
 [assets]
 directory = "./web"
 binding = "ASSETS"
