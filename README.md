@@ -54,6 +54,7 @@ web/js/config.js     ← 總店自己的登入（Firebase）設定
 | `check` | `uid, project, email, sku, code, grant`：結帳前問可不可以買 | `{"ok":true}` 或 `{"ok":false,"message":"原因"}` |
 | `paid` | `order{no, sku, code, amount, uid, project, email, paid_at, …}, grant`：出貨 | `{"ok":true}`（同一個 `order.no` 重送要能分辨，不能重複給） |
 | `refund` | 同上：退款，收回 | `{"ok":true}` |
+| `admin` | `by`（管理員 Email）、`action`、`args`：總店後台「付費權限」頁。`describe` 回畫面要顯示的欄位和按鈕，`users` 回查詢結果，其他是執行動作（建議直接呼叫網站自己管理後台的同一段程式） | `{"ok":true,…}` 或 `{"ok":false,"message":"原因"}` |
 | `export_tickets` | `cursor`：把舊的客服訊息交給總店 | `{"ok":true,"tickets":[…],"next":下一頁 cursor 或 null}` |
 
 `grant` 是後台商品設定的「付款後給什麼」JSON，內容由網站自己解讀。

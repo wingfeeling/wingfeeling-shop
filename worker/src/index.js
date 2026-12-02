@@ -27,6 +27,7 @@
      POST /api/me/orders            我的訂單（所有服務）
      POST /api/support/<動作>        客服・許願池（所有服務共用）
      POST /api/admin/<動作>          管理後台（只有 ADMIN_EMAILS）
+                                    svc-admin：透過 hook（type 'admin'）管理各服務自己記的付費權限
    ================================================================ */
 
 /* ============================== 小工具 ============================== */
@@ -681,7 +682,7 @@ async function admin(action, req, env) {
   }
   if (action === 'entitlement-set') {   // 手動開通／收回：要知道對方的帳號（用 Email 找他買過的訂單或已有的權限）
     const s = await serviceOf(env, x.service, { active: false });
-    if (s.mode !== 'hub') throw new ApiError(400, `「${s.name}」的權限記在它自己的網站，請到它的管理後台處理`);
+    if (s.mode !== 'hub') throw new ApiError(400, `「${s.name}」的權限記在它自己的網站，請在「付費權限」頁上方選「${s.name}」處理`);
     let { project, uid } = x; const email = normEmail(x.email);
     if (!uid && email) {
       const hit = await DB.prepare('SELECT project, uid FROM entitlements WHERE service_id = ? AND email = ? LIMIT 1').bind(s.id, email).first()
@@ -699,6 +700,28 @@ async function admin(action, req, env) {
       ON CONFLICT(service_id, project, uid) DO UPDATE SET email = COALESCE(NULLIF(?4, ''), email), pro_until = ?5, lifetime = ?6, updated_at = ?7`).bind(s.id, project, uid, email || cur?.email || '', until, life, t).run();
     await log(env, me.email, 'entitlement_set', `${s.id}:${uid}`, `${days ? '+' + days + '天 ' : ''}${cleanText(x.note, 150)}`);
     return { ok: true, entitlement: await entitlementOf(env, s.id, project, uid) };
+  }
+  /* ---------- 各服務的付費權限（mode 'webhook' 的服務：權限記在服務自己那邊） ----------
+     總店用 hook（type 'admin'）請服務執行它自己管理後台的同一段程式，效果和在服務自己的後台按一樣。
+     服務先回 describe（要顯示哪些欄位、有哪些按鈕），畫面由總店依照這個產生；以後新增服務也不用改總店。 */
+  if (action === 'svc-admin') {
+    const s = await serviceOf(env, x.service, { active: false });
+    if (s.mode !== 'webhook') throw new ApiError(400, `「${s.name}」的權限記在總店，請用上面的表單`);
+    const act = String(x.action || ''); if (!/^[A-Za-z][\w-]{0,40}$/.test(act)) throw new ApiError(400, '動作名稱不對');
+    const args = x.args && typeof x.args === 'object' && !Array.isArray(x.args) ? x.args : {};
+    let r;
+    try { r = await callHook(s, { type: 'admin', by: me.email, action: act, args }); }
+    catch (e) {
+      if (/不認得的通知種類/.test(e.message)) throw new ApiError(501, `「${s.name}」的網站還是舊版，還不能從總店管理。請先更新它的程式`);
+      throw new ApiError(502, `「${s.name}」：${e.message}`);
+    }
+    if (!r || r.ok !== true) throw new ApiError(400, (r && r.message) || `「${s.name}」沒有回覆`);
+    if (!['describe', 'users'].includes(act)) {
+      const who = args.email || args.id || '';
+      const detail = Object.entries(args).filter(([k]) => !['id', 'email'].includes(k)).map(([k, v]) => `${k}=${v}`).join(' ');
+      await log(env, me.email, `${s.id}:${act}`, who, (detail + (r.message ? '｜' + r.message : '')).slice(0, 300));
+    }
+    return r;
   }
   if (action === 'log') {
     const { results } = await DB.prepare('SELECT * FROM admin_log ORDER BY at DESC LIMIT 200').all();

@@ -36,14 +36,14 @@ tr.dim td{opacity:.55}
       <button data-p="orders">訂單・退款<span class="cnt" id="cntO" hidden></span></button>
       <button data-p="tickets">客服・許願池<span class="cnt" id="cntT" hidden></span></button>
       <button data-p="svcs">服務與商品</button>
-      <button data-p="ents">付費權限（總店記錄）</button>
+      <button data-p="ents">付費權限</button>
       <button data-p="log">操作紀錄</button>
     </div>
 
     <section class="pane on" id="p-dash">
       <div class="tiles" id="tiles"></div>
       <h2>各服務本月營收（目前環境）</h2>
-      <div class="tablebox"><table class="t" style="min-width:560px"><thead><tr><th>服務</th><th>本月筆數</th><th>本月金額</th><th>未讀客服</th><th>未讀許願</th><th>服務自己的後台</th></tr></thead><tbody id="svcSales"></tbody></table></div>
+      <div class="tablebox"><table class="t" style="min-width:560px"><thead><tr><th>服務</th><th>本月筆數</th><th>本月金額</th><th>未讀客服</th><th>未讀許願</th><th>服務自己的後台（付費權限也可以在總店「付費權限」頁管理）</th></tr></thead><tbody id="svcSales"></tbody></table></div>
       <h2>最近的訂單</h2>
       <div class="tablebox"><table class="t"><thead><tr><th>時間</th><th>服務</th><th>商品</th><th>金額</th><th>狀態</th><th>出貨</th><th>Email</th></tr></thead><tbody id="recent"></tbody></table></div>
     </section>
@@ -77,14 +77,18 @@ tr.dim td{opacity:.55}
     </section>
 
     <section class="pane" id="p-ents">
-      <p class="small muted">「總店記錄權限」的服務（例如語音轉文字）付費版記在這裡。手動開通、延長、收回都在這裡做。其他服務的權限記在它們自己的後台。</p>
-      <div class="card" style="margin-bottom:14px">
-        <div class="row"><select id="eSvc"></select><input id="eEmail" placeholder="對方的 Email" style="width:240px"><input id="eDays" type="number" placeholder="加幾天" style="width:100px" value="31">
-          <label class="small"><input type="checkbox" id="eLife"> 永久</label><input id="eNote" placeholder="備註（例如：補償、學校採購）" style="width:220px"><button class="btn primary sm" id="eGo">開通／延長</button></div>
-        <div class="hint">對方要先登入過那個服務、按過一次「升級」或在客服留過言，才找得到帳號。</div>
+      <div class="filters"><b>服務：</b><select id="pSvc"></select><span class="small muted" id="pSvcNote"></span></div>
+      <div id="hubBox">
+        <p class="small muted">這個服務的付費版記在總店。手動開通、延長、收回都在這裡做。</p>
+        <div class="card" style="margin-bottom:14px">
+          <div class="row"><input id="eEmail" placeholder="對方的 Email" style="width:240px"><input id="eDays" type="number" placeholder="加幾天" style="width:100px" value="31">
+            <label class="small"><input type="checkbox" id="eLife"> 永久</label><input id="eNote" placeholder="備註（例如：補償、學校採購）" style="width:220px"><button class="btn primary sm" id="eGo">開通／延長</button></div>
+          <div class="hint">對方要先登入過那個服務、按過一次「升級」或在客服留過言，才找得到帳號。</div>
+        </div>
+        <div class="filters"><input id="eQ" placeholder="搜尋 Email" style="width:220px"><button class="btn sm" id="eSearch">查詢</button></div>
+        <div class="tablebox"><table class="t"><thead><tr><th>服務</th><th>Email</th><th>付費版</th><th>到期日</th><th>更新時間</th><th></th></tr></thead><tbody id="eList"></tbody></table></div>
       </div>
-      <div class="filters"><input id="eQ" placeholder="搜尋 Email" style="width:220px"><button class="btn sm" id="eSearch">查詢</button></div>
-      <div class="tablebox"><table class="t"><thead><tr><th>服務</th><th>Email</th><th>付費版</th><th>到期日</th><th>更新時間</th><th></th></tr></thead><tbody id="eList"></tbody></table></div>
+      <div id="dynBox" hidden></div>
     </section>
 
     <section class="pane" id="p-log">
@@ -135,7 +139,7 @@ async function loadDash() {
   $('cntT').hidden = !un; $('cntT').textContent = un; $('cntO').hidden = !SUM.fulfill_failed; $('cntO').textContent = SUM.fulfill_failed;
   $('svcSales').innerHTML = SUM.services.map(s => { const sl = SUM.sales.find(x => x.service_id === s.id) || { n: 0, amount: 0 }; const u = t => (SUM.unread.find(x => x.service_id === s.id && x.type === t) || {}).n || 0;
     return `<tr class="${s.active ? '' : 'dim'}"><td>${esc(s.icon || '')} ${esc(s.name)}${s.active ? '' : '（已停用）'}</td><td class="n">${sl.n}</td><td class="n">${money(sl.amount)}</td><td class="n">${u('bug') || ''}</td><td class="n">${u('wish') || ''}</td>
-      <td>${s.admin_url ? `<a href="${esc(s.admin_url)}" target="_blank" rel="noopener">打開 ↗</a>` : '<span class="muted small">在總店「付費權限」</span>'}</td></tr>`; }).join('');
+      <td>${s.admin_url ? `<a href="${esc(s.admin_url)}" target="_blank" rel="noopener">打開 ↗</a>` : '<span class="muted small">—</span>'}</td></tr>`; }).join('');
   $('recent').innerHTML = SUM.recent.map(o => `<tr><td>${fmt(o.created_at)}</td><td>${esc(sname(o.service_id))}</td><td>${esc(o.product_name)}</td><td class="n">${money(o.amount)}</td><td>${pill(OST, o.status)}</td><td>${o.status === 'paid' ? pill(FST, o.fulfill) : ''}</td><td>${esc(o.email)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">還沒有訂單</td></tr>';
   SV = SUM.services.length ? SV.length ? SV : SUM.services : SV;
 }
@@ -146,7 +150,7 @@ async function loadSvcs() {
   document.querySelectorAll('.origin').forEach(e => e.textContent = r.origin);
   const opts = SV.map(s => `<option value="${esc(s.id)}">${esc(s.icon || '')} ${esc(s.name)}</option>`).join('');
   for (const id of ['oSvc', 'tSvc']) { const v = $(id).value; $(id).innerHTML = '<option value="">全部服務</option>' + opts; $(id).value = v; }
-  const hubs = SV.filter(s => s.mode === 'hub'); $('eSvc').innerHTML = hubs.map(s => `<option value="${esc(s.id)}">${esc(s.icon || '')} ${esc(s.name)}</option>`).join('') || '<option value="">（沒有總店記錄權限的服務）</option>';
+  const cur = $('pSvc').value; $('pSvc').innerHTML = SV.map(s => `<option value="${esc(s.id)}">${esc(s.icon || '')} ${esc(s.name)}${s.active ? '' : '（已停用）'}</option>`).join(''); if (cur) $('pSvc').value = cur;
 }
 
 /* ---------- 訂單 ---------- */
@@ -285,19 +289,128 @@ $('addSvc').onclick = () => {
   document.getElementById('newSvc').scrollIntoView({ behavior: 'smooth' });
 };
 
-/* ---------- 權限（總店記錄的） ---------- */
+/* ---------- 付費權限 ----------
+   「總店記錄權限」的服務（hub）：權限記在總店，用下面的 hub 表單。
+   「通知網站出貨」的服務（webhook）：權限記在服務自己那邊。總店請服務告訴我們要顯示哪些欄位和按鈕（describe），
+   按下去也是服務自己原本管理後台的同一段程式在執行，效果和在服務自己的後台按一樣。 */
+const SA = (service, action, args = {}) => A('svc-admin', { service, action, args });
+let DYN = { svc: null, d: null, rows: [], lists: {}, q: '' };
 async function loadEnts() {
-  const { entitlements } = await A('entitlements', { q: $('eQ').value.trim() });
+  const s = SV.find(x => x.id === $('pSvc').value) || SV.find(x => x.active) || SV[0]; if (!s) return;
+  $('pSvc').value = s.id;
+  const hub = s.mode === 'hub';
+  $('hubBox').hidden = !hub; $('dynBox').hidden = hub;
+  $('pSvcNote').textContent = hub ? '權限記在總店' : '權限記在這個網站自己那邊，總店會請它照它原本後台的方式處理';
+  if (hub) return loadHubEnts();
+  if (DYN.svc !== s.id || !DYN.d) {
+    DYN = { svc: s.id, d: null, rows: [], lists: {}, q: '' };
+    $('dynBox').innerHTML = '<p class="muted"><span class="spin"></span> 正在連線到這個服務…</p>';
+    try { DYN.d = await SA(s.id, 'describe'); }
+    catch (e) { DYN.svc = null; $('dynBox').innerHTML = `<div class="notice bad">${esc(e.message)}</div><button class="btn sm" id="dynRetry">重試</button>`; $('dynRetry').onclick = () => loadEnts().catch(er => toast(er.message)); return; }
+    paintDyn();
+  }
+  if (!DYN.d.searchRequired || DYN.q) await dynSearch();
+}
+$('pSvc').onchange = () => loadEnts().catch(e => toast(e.message));
+
+const twDate = ms => { if (!ms) return ''; return new Date(+ms + 8 * 3600e3).toISOString().slice(0, 10); };
+function cell(c, r) {
+  let v = r[c.key], h;
+  if (v === null || v === undefined || v === '') h = c.empty ? `<span class="muted">${esc(c.empty)}</span>` : '<span class="muted">—</span>';
+  else if (c.type === 'date') h = fmt(v, false);
+  else if (c.type === 'datetime') h = fmt(v);
+  else if (c.type === 'bool') h = v ? '✅' : '—';
+  else if (c.type === 'mono') h = `<span class="mono small">${esc(v)}</span>`;
+  else if (c.type === 'number') h = `${esc(Number(v).toLocaleString('zh-TW'))}${c.unit ? ' ' + esc(c.unit) : ''}`;
+  else h = esc(Array.isArray(v) ? v.join('、') : v);
+  if (c.ok) h = r[c.ok] ? `<b style="color:var(--ok)">${h}</b>` : (c.empty ? `<span class="muted">${esc(c.empty)}</span>` : `<span class="muted">${h}</span>`);
+  if (c.sub && r[c.sub]) h += `<div class="small muted">${esc(r[c.sub])}</div>`;
+  return h;
+}
+function fieldHtml(f, r) {
+  let v = f.from && r ? r[f.from] : f.value;
+  if (f.type === 'date') v = v ? twDate(v) : '';
+  const id = 'df_' + f.key, ph = esc(f.placeholder || '');
+  let input;
+  if (f.type === 'select') input = `<select name="${esc(f.key)}">${(f.options || []).map(([k, l]) => `<option value="${esc(k)}"${String(v) === String(k) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  else if (f.type === 'textarea') input = `<textarea name="${esc(f.key)}" placeholder="${ph}">${esc(v ?? '')}</textarea>`;
+  else input = `<input name="${esc(f.key)}" type="${f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : f.type === 'email' ? 'email' : 'text'}" value="${esc(v ?? '')}" placeholder="${ph}"${f.min !== undefined ? ` min="${f.min}"` : ''}${f.max !== undefined ? ` max="${f.max}"` : ''}${f.required ? ' required' : ''}>`;
+  return `<label class="f"><span class="small">${esc(f.label || f.key)}</span>${input}</label>`;
+}
+function readForm(form, act) {
+  const out = {};
+  for (const f of act.fields || []) {
+    const el = form.elements[f.key]; if (!el) continue; const raw = String(el.value).trim();
+    if (f.type === 'number') out[f.key] = raw === '' ? null : Number(raw);
+    else if (f.type === 'date') { if (!raw) out[f.key] = null; else { const t = Date.parse(raw + 'T23:59:59+08:00'); if (!t) throw new Error(`「${f.label}」日期格式不對`); out[f.key] = t; } }
+    else out[f.key] = raw;
+    if (f.required && (out[f.key] === null || out[f.key] === '')) throw new Error(`請填「${f.label}」`);
+  }
+  return out;
+}
+const fill = (tpl, o) => String(tpl).replace(/\{(\w+)\}/g, (_, k) => o[k] ?? '');
+async function runAct(act, args, row) {
+  if (act.confirm && !confirm(fill(act.confirm, { ...(row || {}), ...args }))) return false;
+  const r = await SA(DYN.svc, act.id, row ? { id: row.id, ...args } : args);
+  toast('✅ ' + (r.message || '完成')); await dynSearch(); return true;
+}
+function paintDyn() {
+  const d = DYN.d, tops = (d.actions || []).filter(a => a.top);
+  $('dynBox').innerHTML = `${d.note ? `<p class="small muted">${esc(d.note)}</p>` : ''}
+    ${tops.map((a, i) => `<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">${esc(a.label)}</h3><form data-top="${i}"><div class="grid2">${(a.fields || []).map(f => fieldHtml(f)).join('')}</div>
+      <button class="btn primary sm" type="submit">${esc(a.button || a.label)}</button>${a.hint ? `<div class="hint">${esc(a.hint)}</div>` : ''}</form></div>`).join('')}
+    <div class="filters"><input id="dQ" placeholder="${esc(d.search || '搜尋')}" style="width:300px"><button class="btn sm" id="dGo">查詢</button></div>
+    <div class="tablebox"><table class="t"><thead><tr>${d.columns.map(c => `<th>${esc(c.label)}</th>`).join('')}<th></th></tr></thead><tbody id="dList"><tr><td colspan="${d.columns.length + 1}" class="muted">${d.searchRequired ? '輸入後按「查詢」' : '讀取中…'}</td></tr></tbody></table></div>
+    <div id="dLists"></div>`;
+  $('dQ').value = DYN.q;
+  $('dGo').onclick = () => { DYN.q = $('dQ').value.trim(); dynSearch().catch(e => toast(e.message)); };
+  $('dQ').onkeydown = e => { if (e.key === 'Enter') $('dGo').click(); };
+  $('dynBox').querySelectorAll('form[data-top]').forEach(f => f.onsubmit = async e => {
+    e.preventDefault(); const act = tops[+f.dataset.top], b = f.querySelector('button[type=submit]');
+    try { b.disabled = true; if (await runAct(act, readForm(f, act))) f.reset(); } catch (er) { toast(er.message); } finally { b.disabled = false; }
+  });
+}
+async function dynSearch() {
+  const d = DYN.d, n = d.columns.length + 1;
+  if (d.searchRequired && !DYN.q) { $('dList').innerHTML = `<tr><td colspan="${n}" class="muted">輸入後按「查詢」</td></tr>`; return; }
+  $('dList').innerHTML = `<tr><td colspan="${n}" class="muted"><span class="spin"></span> 查詢中…</td></tr>`;
+  let r; try { r = await SA(DYN.svc, 'users', { q: DYN.q }); } catch (e) { $('dList').innerHTML = `<tr><td colspan="${n}"><span class="pill bad">${esc(e.message)}</span></td></tr>`; return; }
+  DYN.rows = r.rows || []; DYN.lists = r.lists || {};
+  const acts = d.actions || [];
+  $('dList').innerHTML = DYN.rows.map((row, i) => `<tr data-i="${i}">${d.columns.map(c => `<td>${cell(c, row)}</td>`).join('')}
+    <td style="white-space:nowrap">${acts.filter(a => !a.show || row[a.show]).map(a => `<button class="btn sm${a.danger ? ' danger' : ''}" data-a="${esc(a.id)}">${esc(a.label)}</button>`).join(' ')}</td></tr>`).join('')
+    || `<tr><td colspan="${n}" class="muted">${esc(r.message || '沒有找到')}</td></tr>`;
+  $('dList').querySelectorAll('button[data-a]').forEach(b => b.onclick = () => {
+    const tr = b.closest('tr'), row = DYN.rows[+tr.dataset.i], act = acts.find(a => a.id === b.dataset.a);
+    document.querySelectorAll('#dList tr.dform').forEach(x => x.remove());
+    if (!act.fields || !act.fields.length) { runAct(act, {}, row).catch(e => toast(e.message)); return; }
+    tr.insertAdjacentHTML('afterend', `<tr class="dform"><td colspan="${n}"><form class="card" style="margin:4px 0"><b>${esc(act.label)}：${esc(row.email || row.id)}</b>
+      <div class="grid2">${act.fields.map(f => fieldHtml(f, row)).join('')}</div><button class="btn sm${act.danger ? ' danger' : ' primary'}" type="submit">${esc(act.button || act.label)}</button> <button class="btn sm" type="button" data-x>取消</button>${act.hint ? `<div class="hint">${esc(act.hint)}</div>` : ''}</form></td></tr>`);
+    const f = tr.nextElementSibling.querySelector('form');
+    f.querySelector('[data-x]').onclick = () => tr.nextElementSibling.remove();
+    f.onsubmit = async e => { e.preventDefault(); const sb = f.querySelector('button[type=submit]');
+      try { sb.disabled = true; const args = readForm(f, act); if (act.top) { if (await runAct(act, args)) {} } else await runAct(act, args, row); } catch (er) { toast(er.message); } finally { sb.disabled = false; } };
+  });
+  $('dLists').innerHTML = (d.lists || []).map((L, li) => { const rows = DYN.lists[L.id] || []; if (!rows.length) return '';
+    return `<h3 style="margin-top:18px">${esc(L.title)}（${rows.length}）</h3><div class="tablebox"><table class="t"><thead><tr>${L.columns.map(c => `<th>${esc(c.label)}</th>`).join('')}<th></th></tr></thead><tbody>
+      ${rows.map((row, i) => `<tr>${L.columns.map(c => `<td>${cell(c, row)}</td>`).join('')}<td>${(L.actions || []).map(a => `<button class="btn sm${a.danger ? ' danger' : ''}" data-l="${li}" data-r="${i}" data-a="${esc(a.id)}">${esc(a.label)}</button>`).join(' ')}</td></tr>`).join('')}</tbody></table></div>`; }).join('');
+  $('dLists').querySelectorAll('button[data-l]').forEach(b => b.onclick = () => { const L = d.lists[+b.dataset.l], row = DYN.lists[L.id][+b.dataset.r], act = L.actions.find(a => a.id === b.dataset.a);
+    runAct(act, {}, row).catch(e => toast(e.message)); });
+}
+
+/* hub：總店自己記的付費版 */
+async function loadHubEnts() {
+  const { entitlements } = await A('entitlements', { service: $('pSvc').value, q: $('eQ').value.trim() });
   $('eList').innerHTML = entitlements.map(e => `<tr><td>${esc(sname(e.service_id))}</td><td>${esc(e.email)}<br><span class="small muted mono">${esc(e.uid)}</span></td>
     <td>${e.pro ? '<span class="pill ok">付費版</span>' : '<span class="pill gray">免費版</span>'}</td><td>${e.lifetime ? '永久' : fmt(e.pro_until, false)}</td><td>${fmt(e.updated_at)}</td>
     <td><button class="btn sm danger" data-rv='${esc(JSON.stringify({ service: e.service_id, project: e.project, uid: e.uid }))}'>收回</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">沒有資料</td></tr>';
   $('eList').querySelectorAll('[data-rv]').forEach(b => b.onclick = async () => { const note = prompt('收回付費版（到期日改成現在）。備註：'); if (note === null) return;
-    try { await A('entitlement-set', { ...JSON.parse(b.dataset.rv), pro_until: Date.now(), lifetime: false, note }); toast('已收回'); loadEnts(); } catch (e) { toast(e.message); } });
+    try { await A('entitlement-set', { ...JSON.parse(b.dataset.rv), pro_until: Date.now(), lifetime: false, note }); toast('已收回'); loadHubEnts(); } catch (e) { toast(e.message); } });
 }
-$('eSearch').onclick = () => loadEnts().catch(e => toast(e.message));
+$('eSearch').onclick = () => loadHubEnts().catch(e => toast(e.message));
 $('eGo').onclick = async () => {
-  try { const r = await A('entitlement-set', { service: $('eSvc').value, email: $('eEmail').value.trim(), add_days: +$('eDays').value || 0, lifetime: $('eLife').checked || undefined, note: $('eNote').value });
-    toast(r.entitlement.plan === 'pro' ? '已開通：' + (r.entitlement.lifetime ? '永久' : '到 ' + fmt(r.entitlement.pro_until, false)) : '已更新'); loadEnts(); } catch (e) { toast(e.message); }
+  try { const r = await A('entitlement-set', { service: $('pSvc').value, email: $('eEmail').value.trim(), add_days: +$('eDays').value || 0, lifetime: $('eLife').checked || undefined, note: $('eNote').value });
+    toast(r.entitlement.plan === 'pro' ? '已開通：' + (r.entitlement.lifetime ? '永久' : '到 ' + fmt(r.entitlement.pro_until, false)) : '已更新'); loadHubEnts(); } catch (e) { toast(e.message); }
 };
 
 /* ---------- 紀錄 ---------- */
