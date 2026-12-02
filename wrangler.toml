@@ -34,7 +34,7 @@ ADMIN_EMAILS = "wingfeeling@gmail.com"
 # 總店自己的登入（客服頁、我的訂單、管理後台）用哪個 Firebase 專案。跟 web/js/config.js 一樣
 HUB_FIREBASE_PROJECT = "pdf-editor-54ab7"
 # 'stage' 綠界測試環境・'production' 正式收款
-ECPAY_MODE = "stage"
+ECPAY_MODE = "production"
 # 這個金額以下只收信用卡（ATM 每筆最低約 15 元手續費）
 ATM_MIN_AMOUNT = "600"
 # 不提供的付款方式（超商代碼／條碼每筆固定費用，小額不划算）
