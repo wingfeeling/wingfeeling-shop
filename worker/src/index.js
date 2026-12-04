@@ -15,7 +15,7 @@
    新增服務：管理後台 →「服務與商品」→ 新增服務、新增商品。不用改程式。
 
    網址：
-     GET  /api/catalog              公開商品目錄（總店首頁用）
+     GET  /api/catalog              公開商品目錄（總店首頁用；各網站也從這裡讀價格，後台改價格會自動同步）
      GET  /api/status               綠界是測試環境還是正式收款
      POST /api/checkout/start       各網站呼叫：建立結帳連結
      GET  /api/checkout/session     結帳頁讀取：這次要買哪個服務的商品
@@ -756,7 +756,7 @@ async function catalog(env) {
   const { results } = await env.DB.prepare('SELECT * FROM products WHERE active = 1 ORDER BY sort, sku').all();
   return { store: storeName(env), owner: env.OWNER_NAME || '', email: env.SUPPORT_EMAIL || '', mode: isProd(env) ? 'production' : 'stage',
     services: svcs.map(s => ({ id: s.id, name: s.name, icon: s.icon, tagline: s.tagline, description: s.description, url: s.url, buy_url: s.buy_url,
-      products: results.filter(p => p.service_id === s.id).map(productOut) })) };
+      products: results.filter(p => p.service_id === s.id).map(p => ({ ...productOut(p), grant: parseJ(p.grant_json, {}) })) })) };
 }
 const ORDER_PUBLIC = o => ({ no: o.no, service: o.service_id, sku: o.sku, code: o.code, name: o.product_name, amount: o.amount, status: o.status,
   delivered: o.fulfill === 'done', payment_type: o.payment_type || '', rtn_msg: o.status === 'failed' ? (o.rtn_msg || '') : '', created_at: o.created_at, paid_at: o.paid_at });
