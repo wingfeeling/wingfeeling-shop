@@ -138,7 +138,23 @@ const SEED = [
       ['pro_m', '付費版 1 個月', 49, { pro_days: 31 }, 'Credit', '長檔案不限長度、詞庫不限、紀錄永久保留。'],
       ['pro_y', '付費版 1 年', 390, { pro_days: 366 }, 'ALL', '長檔案不限長度、詞庫不限、紀錄永久保留。平均每月約 33 元。'],
     ] },
+  { id: 'anxin', name: '安心改名', icon: '🗂️', sort: 40, mode: 'webhook',
+    tagline: '依 Excel 名冊批次改檔名，檔案不上傳',
+    description: '依學號、姓名、身分證號等名冊批次重新命名檔案。檔案與名冊只在你的瀏覽器處理，不會上傳。新帳號試用 10 次。',
+    url: 'https://anxin-rename.wingfeeling.workers.dev/', buy_url: 'https://anxin-rename.wingfeeling.workers.dev/#pricing',
+    return_url: 'https://anxin-rename.wingfeeling.workers.dev/', admin_url: '',
+    hook_url: 'https://anxin-rename.wingfeeling.workers.dev/api/shop/hook', firebase_project: 'anxin-rename',
+    products: [
+      ['pack50', '點數 50 次', 50, { credits: 50 }, 'Credit', '批次改名 50 次，永久有效。「1 次」＝執行一次批次改名，不論檔案數量。'],
+      ['pack100', '點數 100 次', 100, { credits: 100 }, 'Credit', '批次改名 100 次，永久有效。'],
+      ['pack300', '點數 300 次', 300, { credits: 300 }, 'Credit', '批次改名 300 次，永久有效。'],
+      ['pack1000', '點數 1,000 次', 1000, { credits: 1000 }, 'ALL', '批次改名 1,000 次，永久有效。'],
+      ['month', '1 個月無限次', 99, { sub_days: 31, plan: 'monthly' }, 'Credit', '31 天內無限次批次改名。一次付款，不會自動續扣。', '常用'],
+      ['year', '1 年無限次', 990, { sub_days: 366, plan: 'yearly' }, 'ALL', '366 天內無限次批次改名。一次付款，不會自動續扣。'],
+    ] },
 ];
+// 總店已經上線後才加進來的服務：第一次啟動新版時自動補進去（只補一次；之後刪掉或改都以管理後台為準）
+const LATE_SEED = ['anxin'];
 
 let schemaReady = null;
 function ensureSchema(env) {
@@ -146,12 +162,16 @@ function ensureSchema(env) {
     await env.DB.batch(SCHEMA.map(q => env.DB.prepare(q)));
     const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM services').first();
     if (!n.n) await seed(env);
+    else for (const id of LATE_SEED) if (!(await setting(env, 'late_seed_' + id))) {
+      await seed(env, [id]);
+      await setting(env, 'late_seed_' + id, () => String(now()));
+    }
   })().catch(e => { schemaReady = null; throw e; });
   return schemaReady;
 }
-async function seed(env) {
+async function seed(env, only) {
   const t = now(), st = [];
-  for (const s of SEED) {
+  for (const s of SEED.filter(x => !only || only.includes(x.id))) {
     st.push(env.DB.prepare(`INSERT OR IGNORE INTO services (id, name, icon, tagline, description, url, buy_url, return_url, admin_url, firebase_project, mode, hook_url, secret, active, sort, created_at, updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)`).bind(s.id, s.name, s.icon, s.tagline, s.description, s.url, s.buy_url, s.return_url, s.admin_url, s.firebase_project, s.mode, s.hook_url, randHex(24), s.sort, t, t));
     s.products.forEach(([code, name, price, grant, pay, desc, tag], i) => st.push(env.DB.prepare(
